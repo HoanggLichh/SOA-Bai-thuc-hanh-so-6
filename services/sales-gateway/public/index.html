@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SOA Lab 6 — Hệ thống Bán hàng & Kết nối Quy trình Dịch vụ</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">SOA</div>
+        <div>
+          <h1>Hệ thống Bán hàng Microservices — Bài TH 6</h1>
+          <p class="subtitle">Kết nối quy trình Product (:3001) • Order (:3002) • Report (:3003)</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="healthBadges" class="health-badges">
+          <span class="badge loading">Đang kiểm tra dịch vụ...</span>
+        </div>
+        <button id="btnResetDemo" class="btn btn-outline-danger btn-sm" title="Khôi phục dữ liệu mẫu ban đầu">
+          Reset dữ liệu mẫu
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- SOA Workflow Stepper -->
+    <section class="workflow-banner">
+      <div class="step-item">
+        <span class="step-num">1</span>
+        <div>
+          <strong>Chọn sản phẩm</strong>
+          <code>GET :3001/products</code>
+        </div>
+      </div>
+      <span class="step-arrow">→</span>
+      <div class="step-item">
+        <span class="step-num">2</span>
+        <div>
+          <strong>Tạo đơn & Trừ kho</strong>
+          <code>POST :3002/orders • /order_items • PUT :3001/products/:id</code>
+        </div>
+      </div>
+      <span class="step-arrow">→</span>
+      <div class="step-item">
+        <span class="step-num">3</span>
+        <div>
+          <strong>Thanh toán & Giao hàng</strong>
+          <code>PUT :3002/orders/:id</code>
+        </div>
+      </div>
+      <span class="step-arrow">→</span>
+      <div class="step-item">
+        <span class="step-num">4</span>
+        <div>
+          <strong>Báo cáo & Thống kê</strong>
+          <code>POST/GET :3003/reports/*</code>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="shop">1. Mua hàng & Đặt đơn</button>
+      <button class="tab-btn" data-tab="orders">
+        2. Đơn hàng & Thanh toán
+        <span id="badgePendingOrders" class="pill-count">0</span>
+      </button>
+      <button class="tab-btn" data-tab="reports">3. Thống kê Bán hàng</button>
+      <button class="tab-btn" data-tab="traces">
+        4. Nhật ký API & Swagger
+        <span id="badgeTraceCount" class="pill-count">0</span>
+      </button>
+    </nav>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- TAB 1: SHOP & CHECKOUT -->
+    <section id="tab-shop" class="tab-panel active">
+      <div class="shop-layout">
+        <!-- Product List -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Danh sách Sản phẩm</h2>
+              <p class="muted">Nguồn: <code>GET http://localhost:3001/products</code></p>
+            </div>
+            <div class="filter-bar">
+              <input id="searchInput" type="text" placeholder="Tìm tên hoặc mã SKU..." />
+              <select id="categoryFilter">
+                <option value="all">Tất cả danh mục</option>
+              </select>
+            </div>
+          </div>
+          <div id="productGrid" class="product-grid"></div>
+        </div>
+
+        <!-- Cart & Checkout Form -->
+        <aside class="card cart-panel">
+          <div class="card-header">
+            <div>
+              <h2>Giỏ hàng & Đặt hàng</h2>
+              <p class="muted">Thực thi bước 1 & 2 của quy trình</p>
+            </div>
+            <button id="btnClearCart" class="btn btn-text btn-sm">Xóa giỏ</button>
+          </div>
+
+          <div id="cartItems" class="cart-items">
+            <div class="empty-state">Chưa có sản phẩm nào trong giỏ hàng.</div>
+          </div>
+
+          <div class="cart-summary">
+            <div class="summary-row">
+              <span>Tổng số lượng:</span>
+              <strong id="cartTotalQty">0</strong>
+            </div>
+            <div class="summary-row">
+              <span>Tổng tiền thanh toán:</span>
+              <strong id="cartTotalPrice" class="price-highlight">0 ₫</strong>
+            </div>
+            <div class="summary-row small-muted">
+              <span>Lợi nhuận dự kiến (nghiệp vụ):</span>
+              <span id="cartEstProfit">0 ₫</span>
+            </div>
+          </div>
+
+          <form id="checkoutForm" class="checkout-form">
+            <div class="form-group">
+              <label for="customerName">Tên khách hàng (<code>customer_name</code>)</label>
+              <input id="customerName" type="text" required placeholder="Nguyễn Văn A" value="Nguyễn Văn A" />
+            </div>
+            <div class="form-group">
+              <label for="customerEmail">Email khách hàng (<code>customer_email</code>)</label>
+              <input id="customerEmail" type="email" required placeholder="nguyenvana@gmail.com" value="nguyenvana@gmail.com" />
+            </div>
+            <label class="checkbox-row">
+              <input id="autoCompleteCheckbox" type="checkbox" />
+              <span>Tự động xác nhận thanh toán (<code>completed</code>) & tạo báo cáo ngay</span>
+            </label>
+            <button id="btnSubmitOrder" type="submit" class="btn btn-primary btn-block">
+              Đặt hàng & Cập nhật tồn kho
+            </button>
+          </form>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: ORDERS & PAYMENT COMPLETION -->
+    <section id="tab-orders" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Danh sách Đơn hàng</h2>
+            <p class="muted">
+              Nguồn: <code>GET http://localhost:3002/orders</code> — Bấm xác nhận để gọi
+              <code>PUT :3002/orders/:id</code> + <code>POST :3003/reports/orders</code> + <code>POST :3003/reports/products</code>
+            </p>
+          </div>
+          <button id="btnRefreshOrders" class="btn btn-outline btn-sm">Tải lại</button>
+        </div>
+        <div id="ordersList" class="orders-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SALES STATISTICS & REPORTS -->
+    <section id="tab-reports" class="tab-panel">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Đơn hàng đã báo cáo</span>
+          <strong id="kpiOrders" class="kpi-value">0</strong>
+          <span class="kpi-sub">GET :3003/reports/orders</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Tổng SL sản phẩm bán</span>
+          <strong id="kpiSold" class="kpi-value">0</strong>
+          <span class="kpi-sub">GET :3003/reports/products</span>
+        </div>
+        <div class="kpi-card accent-blue">
+          <span class="kpi-label">Tổng Doanh thu (Revenue)</span>
+          <strong id="kpiRevenue" class="kpi-value">0 ₫</strong>
+          <span class="kpi-sub">Giá bán × Số lượng</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Tổng Giá vốn (Cost)</span>
+          <strong id="kpiCost" class="kpi-value">0 ₫</strong>
+          <span class="kpi-sub">Giá gốc × Số lượng</span>
+        </div>
+        <div class="kpi-card accent-green">
+          <span class="kpi-label">Tổng Lợi nhuận (Profit)</span>
+          <strong id="kpiProfit" class="kpi-value">0 ₫</strong>
+          <span id="kpiMargin" class="kpi-sub">Biên lợi nhuận: 0%</span>
+        </div>
+      </div>
+
+      <div class="reports-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Thống kê theo Sản phẩm</h2>
+              <p class="muted"><code>GET http://localhost:3003/reports/products</code></p>
+            </div>
+            <button id="btnRefreshReports" class="btn btn-outline btn-sm">Cập nhật</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Sản phẩm</th>
+                  <th class="num">Đã bán</th>
+                  <th class="num">Doanh thu</th>
+                  <th class="num">Giá vốn</th>
+                  <th class="num">Lợi nhuận</th>
+                  <th>Chi tiết</th>
+                </tr>
+              </thead>
+              <tbody id="productReportsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Thống kê theo Đơn hàng</h2>
+              <p class="muted"><code>GET http://localhost:3003/reports/orders</code></p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã BC</th>
+                  <th>Đơn #</th>
+                  <th>Khách hàng</th>
+                  <th class="num">SL</th>
+                  <th class="num">Doanh thu</th>
+                  <th class="num">Lợi nhuận</th>
+                  <th>Chi tiết</th>
+                </tr>
+              </thead>
+              <tbody id="orderReportsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: API TRACES & SWAGGER -->
+    <section id="tab-traces" class="tab-panel">
+      <div class="card swagger-card">
+        <div class="card-header">
+          <div>
+            <h2>Tài liệu Swagger UI (Kiểm thử trực tiếp từng Service)</h2>
+            <p class="muted">Mở giao diện Swagger của từng microservice để thử nghiệm API độc lập</p>
+          </div>
+        </div>
+        <div class="swagger-links">
+          <a href="http://localhost:3001/api" target="_blank" class="swagger-tile">
+            <span class="port-tag">:3001</span>
+            <strong>Product Service Swagger</strong>
+            <span>GET/POST/PUT/DELETE /products</span>
+          </a>
+          <a href="http://localhost:3002/api" target="_blank" class="swagger-tile">
+            <span class="port-tag">:3002</span>
+            <strong>Order Service Swagger</strong>
+            <span>/orders & /order_items</span>
+          </a>
+          <a href="http://localhost:3003/api" target="_blank" class="swagger-tile">
+            <span class="port-tag">:3003</span>
+            <strong>Report Service Swagger</strong>
+            <span>/reports/orders & /reports/products</span>
+          </a>
+          <a href="http://localhost:3000/api" target="_blank" class="swagger-tile">
+            <span class="port-tag">:3000</span>
+            <strong>Sales Gateway Swagger</strong>
+            <span>/api/workflow/* (Orchestrator)</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Nhật ký gọi API giữa các Microservice (Live SOA Trace)</h2>
+            <p class="muted">Mỗi thao tác trên giao diện đều ghi lại đầy đủ HTTP Method, URL, Request & Response</p>
+          </div>
+          <button id="btnRefreshTraces" class="btn btn-outline btn-sm">Làm mới log</button>
+        </div>
+        <div id="traceList" class="trace-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal for Report Detail by ID -->
+  <div id="detailModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h3 id="modalTitle">Chi tiết báo cáo</h3>
+          <code id="modalEndpoint" class="muted"></code>
+        </div>
+        <button id="btnCloseModal" class="btn btn-text">✕</button>
+      </div>
+      <pre id="modalBody" class="json-pre"></pre>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

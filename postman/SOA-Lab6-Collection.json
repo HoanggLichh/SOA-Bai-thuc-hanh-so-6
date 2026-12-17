@@ -1,0 +1,259 @@
+{
+  "info": {
+    "name": "SOA Lab 6 - Ket noi quy trinh & Kiem thu dich vu",
+    "description": "Bo API kiem thu day du cho Bai Thuc Hanh So 6 (Product :3001, Order :3002, Report :3003, Sales Gateway :3000)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "productUrl", "value": "http://localhost:3001" },
+    { "key": "orderUrl", "value": "http://localhost:3002" },
+    { "key": "reportUrl", "value": "http://localhost:3003" },
+    { "key": "gatewayUrl", "value": "http://localhost:3000" },
+    { "key": "productId", "value": "1" },
+    { "key": "orderId", "value": "1" },
+    { "key": "orderReportId", "value": "1" },
+    { "key": "unitPrice", "value": "28500000" },
+    { "key": "unitCost", "value": "23000000" },
+    { "key": "remainingQty", "value": "13" }
+  ],
+  "item": [
+    {
+      "name": "1. Quy trinh mua hang (Goi truc tiep 3 dich vu)",
+      "item": [
+        {
+          "name": "B1. Lay danh sach san pham (GET /products)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const products = pm.response.json();",
+                  "if (Array.isArray(products) && products.length > 0) {",
+                  "  const p = products[0];",
+                  "  pm.collectionVariables.set('productId', String(p.id));",
+                  "  pm.collectionVariables.set('unitPrice', String(p.price));",
+                  "  pm.collectionVariables.set('unitCost', String(p.cost));",
+                  "  pm.collectionVariables.set('remainingQty', String(Math.max(0, p.quantity - 2)));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{productUrl}}/products"
+          }
+        },
+        {
+          "name": "B2a. Tao don hang (POST /orders)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "const order = pm.response.json();",
+                  "pm.collectionVariables.set('orderId', String(order.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Nguyen Van A\",\n  \"customer_email\": \"nguyenvana@gmail.com\"\n}"
+            },
+            "url": "{{orderUrl}}/orders"
+          }
+        },
+        {
+          "name": "B2b. Them san pham vao don hang (POST /order_items)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": {{orderId}},\n  \"items\": [\n    {\n      \"product_id\": {{productId}},\n      \"quantity\": 2,\n      \"unit_price\": {{unitPrice}}\n    }\n  ]\n}"
+            },
+            "url": "{{orderUrl}}/order_items"
+          }
+        },
+        {
+          "name": "B2c. Cap nhat lai so luong san pham (PUT /products/:id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": {{remainingQty}}\n}"
+            },
+            "url": "{{productUrl}}/products/{{productId}}"
+          }
+        },
+        {
+          "name": "B3. Cap nhat trang thai don hang completed (PUT /orders/:id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Order status is completed', () => pm.expect(pm.response.json().status).to.eql('completed'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"completed\"\n}"
+            },
+            "url": "{{orderUrl}}/orders/{{orderId}}"
+          }
+        },
+        {
+          "name": "B4a. Tao bao cao don hang (POST /reports/orders)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "const rep = pm.response.json();",
+                  "pm.collectionVariables.set('orderReportId', String(rep.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": {{orderId}},\n  \"customer_name\": \"Nguyen Van A\",\n  \"customer_email\": \"nguyenvana@gmail.com\",\n  \"items\": [\n    {\n      \"product_id\": {{productId}},\n      \"total_sold\": 2,\n      \"revenue\": 57000000,\n      \"cost\": 46000000\n    }\n  ]\n}"
+            },
+            "url": "{{reportUrl}}/reports/orders"
+          }
+        },
+        {
+          "name": "B4b. Tao bao cao san pham (POST /reports/products)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": {{orderId}},\n  \"items\": [\n    {\n      \"product_id\": {{productId}},\n      \"total_sold\": 2,\n      \"revenue\": 57000000,\n      \"cost\": 46000000\n    }\n  ]\n}"
+            },
+            "url": "{{reportUrl}}/reports/products"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Thong ke ban hang (GET Reports)",
+      "item": [
+        {
+          "name": "GET /reports/orders (Tat ca bao cao don hang)",
+          "request": {
+            "method": "GET",
+            "url": "{{reportUrl}}/reports/orders"
+          }
+        },
+        {
+          "name": "GET /reports/orders/:id (Chi tiet bao cao don hang)",
+          "request": {
+            "method": "GET",
+            "url": "{{reportUrl}}/reports/orders/{{orderReportId}}"
+          }
+        },
+        {
+          "name": "GET /reports/products (Tat ca bao cao san pham)",
+          "request": {
+            "method": "GET",
+            "url": "{{reportUrl}}/reports/products"
+          }
+        },
+        {
+          "name": "GET /reports/products/:id (Chi tiet bao cao san pham)",
+          "request": {
+            "method": "GET",
+            "url": "{{reportUrl}}/reports/products/{{productId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Quy trinh tu dong qua Sales Gateway (:3000)",
+      "item": [
+        {
+          "name": "POST /api/workflow/checkout (Dat hang + tru ton kho + bao cao)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Le Thi B\",\n  \"customer_email\": \"lethib@gmail.com\",\n  \"auto_complete\": true,\n  \"items\": [\n    { \"product_id\": 1, \"quantity\": 1 },\n    { \"product_id\": 2, \"quantity\": 2 }\n  ]\n}"
+            },
+            "url": "{{gatewayUrl}}/api/workflow/checkout"
+          }
+        },
+        {
+          "name": "GET /api/workflow/statistics (Tong hop thong ke)",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/workflow/statistics"
+          }
+        },
+        {
+          "name": "GET /api/workflow/traces (Nhat ky goi API)",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/workflow/traces"
+          }
+        }
+      ]
+    }
+  ]
+}

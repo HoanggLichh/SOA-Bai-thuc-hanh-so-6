@@ -1,0 +1,31 @@
+{
+  "name": "soa-lab6-sales-system",
+  "version": "1.0.0",
+  "description": "SOA Lab 6 - Ket noi quy trinh ban hang va kiem thu cac dich vu (NestJS Microservices + Swagger + Postman + Web Client)",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "npm run build && node scripts/start-all.js",
+    "start:product": "npm run build && node dist/services/product-service/src/main.js",
+    "start:order": "npm run build && node dist/services/order-service/src/main.js",
+    "start:report": "npm run build && node dist/services/report-service/src/main.js",
+    "start:gateway": "npm run build && node dist/services/sales-gateway/src/main.js",
+    "test:flow": "node scripts/test-flow.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
+    "@nestjs/swagger": "^11.0.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "swagger-ui-express": "^5.0.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}
